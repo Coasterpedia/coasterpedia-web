@@ -5,7 +5,7 @@ FROM php:8.3-fpm-alpine AS mediawiki
 ENV MEDIAWIKI_BRANCH REL1_46
 
 # renovate: datasource=github-tags depName=wikimedia/mediawiki
-ARG MEDIAWIKI_VERSION=1.46.3
+ARG MEDIAWIKI_VERSION=1.46.4
 # PHP extensions come from their GitHub tags, not PECL: pecl.php.net returned
 # 500/504 for every build during the 2026-10-21 PHP security release.
 # renovate: datasource=github-tags depName=phpredis/phpredis
