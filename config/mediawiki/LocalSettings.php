@@ -331,15 +331,14 @@ $wgMatomoAnalyticsDisableJS = true;
  * counting a visit. Chromium-only tells are checked only where the user agent
  * claims Chrome.
  *
- * Dimension 3 is the page ID of the article being read: main namespace, the
+ * Dimension 4 is the page ID of the article being read: main namespace, the
  * current revision, an existing page. It keys the per-article view counts,
  * which survive page moves where the HTML title doesn't. It is passed with
  * trackPageView rather than set, because a set dimension rides along on every
  * later outlink and download too. Matomo stores it only once site 2 has an
- * action-scope dimension with ID 3. Added 2026-12-02 for the year-in-review
+ * action-scope dimension with ID 4. Added 2026-12-02 for the year-in-review
  * page's readers count; config.ini.php raises the custom dimension row limits
  * above the article count to match.
- *
  * Otherwise this matches the extension's onSkinAfterBottomScripts, minus its
  * setDocumentTitle: that is queued after trackPageView, never applies, and the
  * reports are keyed by the HTML title.
@@ -361,7 +360,7 @@ $wgHooks['SkinAfterBottomScripts'][] = function ( $skin, &$text ) {
 	$isRead = $skin->getOutput()->isArticle() && $title->inNamespace( NS_MAIN ) &&
 		$title->getArticleID() > 0 && !$request->getCheck( 'oldid' ) && !$request->getCheck( 'diff' );
 	$pageData = MediaWiki\Html\Html::encodeJsVar(
-		$isRead ? [ 'dimension3' => (string)$title->getArticleID() ] : null
+		$isRead ? [ 'dimension4' =>(string)$title->getArticleID() ] : null
 	);
 
 	$text .= MediaWiki\Html\Html::inlineScript( <<<JS

@@ -21,7 +21,7 @@ proxy_client_headers[] = HTTP_CF_CONNECTING_IP
 datatable_archiving_maximum_rows_actions = 10000
 datatable_archiving_maximum_rows_subtable_actions = 10000
 datatable_archiving_maximum_rows_actions_flat = 0
-; Custom dimension reports have their own limits (1,000 by default). Dimension 3
+; Custom dimension reports have their own limits (1,000 by default). Dimension 4
 ; is the article's page ID, so these sit above the article count and no article
 ; is folded into "Others" at the day, month or year step. Raise them before the
 ; article count passes 30,000.
