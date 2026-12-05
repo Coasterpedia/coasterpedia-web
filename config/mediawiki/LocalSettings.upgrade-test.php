@@ -24,3 +24,10 @@ $wgEnableEventBus = 'TYPE_NONE';
 // Turnstile can't pass with the stack's dummy secret, so a few bad logins
 // would lock you out of the copy.
 $wgCaptchaTriggers['badlogin'] = false;
+
+// What an upgrade test is looking for. Read them with
+//   docker exec coasterpedia-upgrade-mediawiki-1 cat /tmp/mw-deprecated.log
+$wgDebugLogGroups['deprecated'] = '/tmp/mw-deprecated.log';
+$wgDebugLogGroups['exception'] = '/tmp/mw-exception.log';
+$wgDebugLogGroups['error'] = '/tmp/mw-error.log';
+$wgShowExceptionDetails = true;
