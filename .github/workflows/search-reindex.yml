@@ -49,8 +49,9 @@ jobs:
   reindex:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    # status only reads, so it doesn't wait for a running build or deploy.
     concurrency:
-      group: deploy
+      group: ${{ inputs.action == 'status' && format('search-status-{0}', github.run_id) || 'deploy' }}
       cancel-in-progress: false
 
     steps:
