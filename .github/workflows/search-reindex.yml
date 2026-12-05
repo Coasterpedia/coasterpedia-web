@@ -11,7 +11,8 @@ name: Rebuild the search index
 #
 # Actions:
 #   status   read only. Docker and memory on the host, memory by container
-#            and the largest processes, both clusters' health and indices,
+#            and the largest processes, the ES_IP the wiki uses, both
+#            clusters' health, search counts and indices,
 #            and the OpenSearch volumes.
 #   build    the full rebuild: UpdateSearchIndexConfig, ForceSearchIndex
 #            without links, ForceSearchIndex for links, UpdateSuggesterIndex.
@@ -117,10 +118,12 @@ jobs:
               docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | sort -k2 -h -r
               ps -eo rss,comm --sort=-rss | head -n 12 | awk 'NR==1 {print "RSS_MB COMMAND"; next} {printf "%d %s\n", $1/1024, $2}'
               docker volume ls --filter name=opensearch
+              echo "The wiki uses ES_IP=$(docker exec "$c" printenv ES_IP </dev/null)"
               for s in opensearch opensearch3; do
                 echo "== $s"
                 os "$s" / | grep -E '"number"|"distribution"' || true
                 os "$s" '/_cluster/health?pretty' | grep -E '"status"|"number_of_nodes"' || true
+                echo "Searches served since the node started: $(os "$s" '/_stats/search?filter_path=_all.total.search.query_total' | grep -o '[0-9]*' | tail -n 1)"
                 os "$s" '/_cat/indices?v&s=index'
               done
               ;;
