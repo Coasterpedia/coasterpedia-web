@@ -38,7 +38,7 @@ RUN apk upgrade --no-cache && \
 # built extensions link against.
 RUN set -eux; \
 	apk add --no-cache --virtual .build-deps $PHPIZE_DEPS gmp-dev icu-dev libthai-dev lua5.1-dev oniguruma-dev; \
-	docker-php-ext-install -j "$(nproc)" calendar exif gmp intl mbstring mysqli opcache; \
+	docker-php-ext-install -j "$(nproc)" calendar exif gmp intl mbstring mysqli; \
 	build() { \
 		mkdir "/tmp/$1"; \
 		curl -fsSL --retry 5 "https://github.com/$2/archive/refs/tags/$3.tar.gz" | tar -xz --strip-components=1 -C "/tmp/$1"; \
