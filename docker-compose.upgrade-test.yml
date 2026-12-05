@@ -77,7 +77,7 @@ services:
       SMTP_PASSWORD: upgrade-test
 
       # The search profile starts this server. Without it, searches fail.
-      ES_IP: "http://opensearch:9200"
+      ES_IP: opensearch # a bare host, as production passes it
 
       CLOUDFLARE_ZONEID: "upgrade-test-invalid"
       CLOUDFLARE_APITOKEN: "upgrade-test-invalid"
