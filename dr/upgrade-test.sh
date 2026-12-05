@@ -7,8 +7,8 @@
 #       Restore the latest backup into a fresh stack, start it, run update.php.
 #       --search also starts OpenSearch (empty until `search`).
 #   dr/upgrade-test.sh search [--limit N]
-#       Build the search index from scratch, timed. Needs `up --search`.
-#       --limit stops each indexing pass after N pages.
+#       Build the search index from scratch, timed. Starts OpenSearch first if
+#       `up` didn't. --limit stops each indexing pass after N pages.
 #   dr/upgrade-test.sh run <script> [args]
 #       A maintenance script as www-data, e.g. `run runJobs` or
 #       `run OATHAuth:DisableOATHAuthForUser Alex`.
@@ -209,8 +209,13 @@ search() {
     "") ;;
     *) die "Unknown option for search: $1" ;;
   esac
-  compose ps --status running --services | grep -qx opensearch \
-    || die "OpenSearch isn't running. Start the copy with '$0 up --search'."
+  compose ps --status running --services | grep -qx mediawiki \
+    || die "The copy isn't running. Start it with '$0 up'."
+  if ! compose ps --status running --services | grep -qx opensearch; then
+    log "Starting OpenSearch"
+    compose pull opensearch
+    compose up -d opensearch
+  fi
   for i in $(seq 1 60); do
     compose exec -T mediawiki curl -fsS -m 5 http://opensearch:9200 >/dev/null 2>&1 && break
     [ "$i" -eq 60 ] && die "OpenSearch never answered. Check: docker logs ${PROJECT}-opensearch-1"
