@@ -364,6 +364,8 @@ jobs:
       # - The official image has no find or xargs, which Wikimedia's
       #   prune-bundled-plugins.sh pipes through, so the same pruning is
       #   rewritten in bash, keeping Wikimedia's list of plugins.
+      # - Wikimedia's opensearch.yml logs to /var/log/opensearch, which only
+      #   their base image has. Logs go to the official image's logs/ folder.
       # Each edit is checked, so a change upstream fails the build here rather
       # than building something half-patched.
       - name: Patch the build for arm64
@@ -380,6 +382,7 @@ jobs:
             .pipeline/blubber.yaml
           sed -i 's|/usr/share/opensearch/bin/opensearch-docker-entrypoint.sh|/usr/share/opensearch/opensearch-docker-entrypoint.sh|' \
             cirrus-opensearch-entrypoint.sh
+          sed -i 's|^path.logs: /var/log/opensearch$|path.logs: /usr/share/opensearch/logs|' opensearch.yml
           fail() { echo "::error::$1 Wikimedia's build has changed; update this step."; exit 1; }
           grep -qx "base: $OFFICIAL_BASE" .pipeline/blubber.yaml || fail "The base image wasn't swapped."
           grep -q '^ *base: docker-registry.wikimedia.org' .pipeline/blubber.yaml && fail "A Wikimedia base image is left."
@@ -388,6 +391,8 @@ jobs:
           grep -q "entrypoint: \[$wrapper\]" .pipeline/blubber.yaml || fail "The entrypoint wasn't moved."
           grep -qx 'exec /usr/share/opensearch/opensearch-docker-entrypoint.sh "$@"' cirrus-opensearch-entrypoint.sh \
             || fail "The wrapper doesn't call the official entrypoint."
+          grep -qx 'path.logs: /usr/share/opensearch/logs' opensearch.yml || fail "path.logs wasn't moved."
+          grep -q '/var/log/' opensearch.yml && fail "A /var/log path is left in opensearch.yml."
           keep=$(sed -n '/^PLUGINS_TO_KEEP=(/,/^)$/p' prune-bundled-plugins.sh)
           grep -q 'PLUGINS_HOME=/usr/share/opensearch/plugins' prune-bundled-plugins.sh \
             && [ "$(printf '%s\n' "$keep" | tail -n 1)" = ")" ] \
