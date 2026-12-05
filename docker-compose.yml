@@ -48,7 +48,7 @@ services:
     depends_on:
       - mariadb
       - redis
-      - opensearch
+      - opensearch3
     # Ready once MediaWiki answers an API request, which also reaches the
     # database; deploy.yml waits on this. X-Forwarded-Proto stops the
     # $wgForceHTTPS redirect. No client IP header, so the rate limits skip it.
@@ -87,7 +87,7 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       OATH_SECRET_KEY: ${OATH_SECRET_KEY}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-      ES_IP: opensearch
+      ES_IP: opensearch3
       OAUTH_PUBLIC: ${OAUTH_PUBLIC}
       OAUTH_PRIVATE: ${OAUTH_PRIVATE}
       CLOUDFLARE_ZONEID: ${CLOUDFLARE_ZONEID}
@@ -126,10 +126,11 @@ services:
         EOF
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-  # OpenSearch 1.3, which the wiki still reads and writes. Pinned to the image
-  # production ran before 3.x (Wikimedia's v1.3.20-12, built for arm64), because
-  # OPENSEARCH_IMAGE is now the 3.x build. It stays until the wiki has moved to
-  # opensearch3 and run on it for a while; its volume is the rollback.
+  # OpenSearch 1.3, which nothing reads or writes since the wiki moved to
+  # opensearch3. Pinned to the image production ran before 3.x (Wikimedia's
+  # v1.3.20-12, built for arm64). It is the rollback: point ES_IP back here and
+  # run the rebuild workflow's catchup against it. Remove it once 3.x has run
+  # for a while.
   opensearch:
     image: ghcr.io/coasterpedia/coasterpedia-web/opensearch@sha256:11f4c4c4220050e4023b061d577081a0117adfa2f1143a09e5e1cff9caa9f9c6
     restart: unless-stopped
@@ -148,9 +149,9 @@ services:
       - opensearch:/usr/share/opensearch/data
     networks:
       - search
-  # OpenSearch 3, beside 1.3 on its own volume: 3.x won't start on the indices
-  # 1.3 made. Nothing reads it until ES_IP points at it, so build its index
-  # first with the "Rebuild the search index" workflow (search-reindex.yml).
+  # OpenSearch 3, which the wiki reads and writes. Its own volume, because 3.x
+  # won't start on the indices 1.3 made. To rebuild its index from the
+  # database, run the "Rebuild the search index" workflow (search-reindex.yml).
   opensearch3:
     image: ghcr.io/coasterpedia/coasterpedia-web/opensearch@${OPENSEARCH_IMAGE}
     restart: unless-stopped
@@ -216,7 +217,7 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       OATH_SECRET_KEY: ${OATH_SECRET_KEY}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-      ES_IP: opensearch
+      ES_IP: opensearch3
       OAUTH_PUBLIC: ${OAUTH_PUBLIC}
       OAUTH_PRIVATE: ${OAUTH_PRIVATE}
       CLOUDFLARE_ZONEID: ${CLOUDFLARE_ZONEID}
@@ -267,7 +268,7 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       OATH_SECRET_KEY: ${OATH_SECRET_KEY}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-      ES_IP: opensearch
+      ES_IP: opensearch3
       OAUTH_PUBLIC: ${OAUTH_PUBLIC}
       OAUTH_PRIVATE: ${OAUTH_PRIVATE}
       CLOUDFLARE_ZONEID: ${CLOUDFLARE_ZONEID}
