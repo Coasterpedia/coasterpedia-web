@@ -10,8 +10,9 @@ name: Rebuild the search index
 # hourly suggester rebuild keep the container's own ES_IP.
 #
 # Actions:
-#   status   read only. Docker and memory on the host, both clusters' health
-#            and indices, and the OpenSearch volumes.
+#   status   read only. Docker and memory on the host, memory by container
+#            and the largest processes, both clusters' health and indices,
+#            and the OpenSearch volumes.
 #   build    the full rebuild: UpdateSearchIndexConfig, ForceSearchIndex
 #            without links, ForceSearchIndex for links, UpdateSuggesterIndex.
 #            The start time goes in the run summary; that is the "since"
@@ -102,7 +103,8 @@ jobs:
             status)
               echo "Docker $(docker version --format '{{.Server.Version}}')"
               free -m
-              docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep -i opensearch || true
+              docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | sort -k2 -h -r
+              ps -eo rss,comm --sort=-rss | head -n 12 | awk 'NR==1 {print "RSS_MB COMMAND"; next} {printf "%d %s\n", $1/1024, $2}'
               docker volume ls --filter name=opensearch
               for s in opensearch opensearch3; do
                 echo "== $s"
