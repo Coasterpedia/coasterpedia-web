@@ -14,6 +14,9 @@ services:
       MATOMO_DATABASE_PASSWORD: ${MATOMO_DATABASE_PASSWORD}
       COASTERPEDIA_TOOLS_MYSQL_PASSWORD: ${COASTERPEDIA_TOOLS_MYSQL_PASSWORD}
       BACKUP_MYSQL_PASSWORD: ${BACKUP_MYSQL_PASSWORD}
+      # glibc kept ~6 GB of freed heap on top of MariaDB's own 4.5 GB
+      # (2026-12-05). Two arenas let it reuse that memory instead.
+      MALLOC_ARENA_MAX: "2"
     networks:
       - db
       - analytics
