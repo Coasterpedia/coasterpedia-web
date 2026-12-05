@@ -540,9 +540,6 @@ $wgVisualEditorTemplateSearchImprovements = true;
 // @see https://www.mediawiki.org/wiki/Edit_check
 $wgVisualEditorEditCheck = true;
 
-$wgCodeMirrorAccessibilityColors = true;
-$wgCodeMirrorEnableBracketMatching = true;
-$wgCodeMirrorV6 = true;
 $wgUploadWizardConfig = [
 	'alternativeUploadToolsPage' => false, // Disable the link to alternative upload tools (default: points to Commons)
 	'fileExtensions' => $wgFileExtensions, // omitting this may cause errors

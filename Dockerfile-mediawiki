@@ -2,10 +2,10 @@
 # little beyond the tarball and shipped releases days late: 1.46.3 was out on
 # 2026-11-19 and still missing from it a week later.
 FROM php:8.3-fpm-alpine AS mediawiki
-ENV MEDIAWIKI_BRANCH REL1_46
+ENV MEDIAWIKI_BRANCH REL1_47
 
 # renovate: datasource=github-tags depName=wikimedia/mediawiki
-ARG MEDIAWIKI_VERSION=1.46.4
+ARG MEDIAWIKI_VERSION=1.47.0
 # PHP extensions come from their GitHub tags, not PECL: pecl.php.net returned
 # 500/504 for every build during the 2026-10-21 PHP security release.
 # renovate: datasource=github-tags depName=phpredis/phpredis
@@ -92,12 +92,13 @@ RUN chown -R www-data:www-data /var/www/html && \
 USER www-data
 WORKDIR /var/www/html/w/
 
-# Mediawiki linked version extensions
+# Mediawiki linked version extensions. Anything the release tarball already
+# bundles must not be cloned here: git refuses a folder that exists. CodeMirror
+# joined the tarball in 1.47.
 RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-AdvancedSearch.git" extensions/AdvancedSearch
 RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-Babel.git" extensions/Babel
 RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-CirrusSearch.git" extensions/CirrusSearch
 RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-Citoid.git" extensions/Citoid
-RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-CodeMirror.git" extensions/CodeMirror
 RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-CommonsMetadata.git" extensions/CommonsMetadata
 RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-Disambiguator.git" extensions/Disambiguator
 RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/mediawiki-extensions-DismissableSiteNotice.git" extensions/DismissableSiteNotice
