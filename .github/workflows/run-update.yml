@@ -30,9 +30,9 @@ jobs:
       # docker-compose.yml and interpolate ${MEDIAWIKI_IMAGE} et al, which are
       # only exported inside deploy.yml's ssh session. The container name is the
       # same one config/ofelia/ofelia.ini already targets.
+      # One line inside the quotes: in a folded (>) block, a more-indented line
+      # keeps its newline, which split the docker exec command in two.
       - name: Run update.php
-        run: >
-          ssh ${{ secrets.DOCKER_HOST_2 }} '
-            docker exec -u www-data coasterpedia-mediawiki-1
-            php /var/www/html/w/maintenance/run.php update --quick
-          '
+        run: |
+          ssh ${{ secrets.DOCKER_HOST_2 }} \
+            'docker exec -u www-data coasterpedia-mediawiki-1 php /var/www/html/w/maintenance/run.php update --quick'
