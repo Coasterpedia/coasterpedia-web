@@ -361,6 +361,9 @@ jobs:
       #   Wikimedia copies its wrapper to. The wrapper goes beside it instead,
       #   and calls it there rather than in bin/.
       # - The stage that unpacks the plugins deb runs on Debian's trixie.
+      # - The official image has no find or xargs, which Wikimedia's
+      #   prune-bundled-plugins.sh pipes through, so the same pruning is
+      #   rewritten in bash, keeping Wikimedia's list of plugins.
       # Each edit is checked, so a change upstream fails the build here rather
       # than building something half-patched.
       - name: Patch the build for arm64
@@ -385,7 +388,25 @@ jobs:
           grep -q "entrypoint: \[$wrapper\]" .pipeline/blubber.yaml || fail "The entrypoint wasn't moved."
           grep -qx 'exec /usr/share/opensearch/opensearch-docker-entrypoint.sh "$@"' cirrus-opensearch-entrypoint.sh \
             || fail "The wrapper doesn't call the official entrypoint."
-          echo "Patched build:"; cat .pipeline/blubber.yaml
+          keep=$(sed -n '/^PLUGINS_TO_KEEP=(/,/^)$/p' prune-bundled-plugins.sh)
+          grep -q 'PLUGINS_HOME=/usr/share/opensearch/plugins' prune-bundled-plugins.sh \
+            && [ "$(printf '%s\n' "$keep" | tail -n 1)" = ")" ] \
+            || fail "prune-bundled-plugins.sh doesn't have the plugin list where expected."
+          {
+            printf '%s\n' '#!/bin/bash' 'set -e' "$keep" 'PLUGINS_HOME=/usr/share/opensearch/plugins'
+            cat <<'PRUNE'
+          for dir in "$PLUGINS_HOME"/*/; do
+            name="${dir%/}"
+            name="${name##*/}"
+            keep=0
+            for p in "${PLUGINS_TO_KEEP[@]}"; do
+              [ "$name" = "$p" ] && keep=1
+            done
+            [ "$keep" = 1 ] || rm -rf "${dir%/}"
+          done
+          PRUNE
+          } > prune-bundled-plugins.sh
+          echo "Patched build:"; cat .pipeline/blubber.yaml prune-bundled-plugins.sh
 
       # Wikimedia's own image test, on the patched image before anything is
       # pushed. It starts a node, which fails if a mandatory plugin is missing
