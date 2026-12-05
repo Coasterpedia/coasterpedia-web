@@ -664,6 +664,9 @@ $wgMultiPurgeStaticPurges = [
 	'Site styles' => 'load.php?lang=en&modules=site.styles&only=styles&skin=citizen'
 ];
 $wgMultiPurgeRunInQueue = true;
+// From 3.0 only $wgServer's host may be purged unless listed here; thumbnails
+// and originals live on the image host.
+$wgMultiPurgeAllowedHosts = [ 'images.coasterpedia.net' ];
 
 # User rights
 $wgGroupPermissions['autopatrolled']['autopatrol'] = true;
