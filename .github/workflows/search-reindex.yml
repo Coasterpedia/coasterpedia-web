@@ -21,6 +21,10 @@ name: Rebuild the search index
 #            Run it against the new cluster straight after the cutover deploy,
 #            to pick up edits made while build ran, which only reached 1.3.
 #
+# Each script is held to 1 GB. A maintenance script's default is no limit, and
+# the host has no swap, so a runaway parse would wake the OOM killer, which
+# picks MariaDB as the largest process.
+#
 # It holds the deploy concurrency group, so a deploy waits for it. A deploy
 # recreates the mediawiki container, which would kill the rebuild.
 on:
@@ -93,7 +97,7 @@ jobs:
             echo "::group::$*"
             local t=$SECONDS
             docker exec -u www-data -e ES_IP="$TARGET" "$c" \
-              php /var/www/html/w/maintenance/run.php "$@" </dev/null
+              php /var/www/html/w/maintenance/run.php "$@" --memory-limit=1G </dev/null
             echo "::endgroup::"
             echo "$1 took $(( SECONDS - t ))s"
           }
