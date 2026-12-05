@@ -17,6 +17,12 @@ name: Rebuild the search index
 #            without links, ForceSearchIndex for links, UpdateSuggesterIndex.
 #            The start time goes in the run summary; that is the "since"
 #            value for catchup.
+#   copy     copies the content and general indices from the 1.3 node into
+#            opensearch3 with OpenSearch's reindex from remote, then rebuilds
+#            the suggester. Nothing is parsed, so it takes minutes where build
+#            takes hours. Run UpdateSearchIndexConfig on opensearch3 first (the
+#            first step of build does it); the copy needs its empty indices.
+#            The start time goes in the run summary, for catchup.
 #   catchup  reindexes pages edited, and removes pages deleted, since "since".
 #            Run it against the new cluster straight after the cutover deploy,
 #            to pick up edits made while build ran, which only reached 1.3.
@@ -33,7 +39,7 @@ on:
       action:
         description: What to run
         type: choice
-        options: [status, build, catchup]
+        options: [status, build, copy, catchup]
         default: status
       target:
         description: The OpenSearch service to write to
@@ -124,6 +130,28 @@ jobs:
               mw CirrusSearch:ForceSearchIndex --skipParse
               mw CirrusSearch:UpdateSuggesterIndex
               os "$TARGET" '/_cat/indices?v&s=index'
+              ;;
+            copy)
+              [ "$TARGET" = opensearch3 ] || { echo "::error::copy only writes to opensearch3, from opensearch."; exit 1; }
+              # Every index both nodes have, apart from the suggester (rebuilt
+              # below) and the metastore (each cluster keeps its own).
+              list() { docker exec "$c" curl -fsS -m 10 "http://$1:9200/_cat/indices?h=index" </dev/null | grep -v -e titlesuggest -e metastore -e '^\.' | sort; }
+              indices=$(comm -12 <(list opensearch) <(list opensearch3))
+              [ -n "$indices" ] || { echo "::error::opensearch3 has none of 1.3's indices. Run UpdateSearchIndexConfig on it first."; exit 1; }
+              for idx in $indices; do
+                echo "::group::Copy $idx"
+                t=$SECONDS
+                body='{"conflicts":"proceed","source":{"remote":{"host":"http://opensearch:9200","socket_timeout":"5m"},"index":"'"$idx"'","size":200},"dest":{"index":"'"$idx"'"}}'
+                out=$(docker exec "$c" curl -sS -m 3600 -H 'Content-Type: application/json' \
+                  -X POST "http://opensearch3:9200/_reindex?wait_for_completion=true&refresh=true" -d "$body" </dev/null)
+                echo "$out" | cut -c1-2000
+                echo "::endgroup::"
+                echo "$idx took $(( SECONDS - t ))s"
+                printf '%s' "$out" | grep -q '"failures":\[\]' || { echo "::error::Copying $idx reported failures; see above."; exit 1; }
+              done
+              mw CirrusSearch:UpdateSuggesterIndex
+              os opensearch '/_cat/indices?v&s=index'
+              os opensearch3 '/_cat/indices?v&s=index'
               ;;
             catchup)
               mw CirrusSearch:ForceSearchIndex --from="$SINCE"
