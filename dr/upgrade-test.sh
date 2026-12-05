@@ -11,7 +11,7 @@
 #       `up` didn't. --limit stops each indexing pass after N pages.
 #   dr/upgrade-test.sh run <script> [args]
 #       A maintenance script as www-data, e.g. `run runJobs` or
-#       `run OATHAuth:DisableOATHAuthForUser Alex`.
+#       `run CirrusSearch:ForceSearchIndex --help`.
 #   dr/upgrade-test.sh shell      A shell in the MediaWiki container.
 #   dr/upgrade-test.sh status     What's running.
 #   dr/upgrade-test.sh down       Stop everything and delete the copy.
@@ -170,6 +170,13 @@ up() {
     "ghcr.io/coasterpedia/coasterpedia-web/dr@${DR_IMAGE}" \
     bash /opt/upgrade-test.sh _restore
 
+  # The copy has no OATH_SECRET_KEY, so it can't read anyone's two-factor
+  # secrets, and OATHAuth's step in update.php stops when it tries to
+  # re-encrypt them. Removing them here also lets 2FA accounts log in.
+  log "Removing two-factor devices from the copy"
+  compose exec -T mariadb mariadb -u root -p"$ROOT_PW" -e \
+    "DELETE FROM coasterpedia.mw_oathauth_devices; DELETE FROM coasterpedia.mw_oathauth_user_handles;"
+
   log "Starting MediaWiki"
   compose up -d redis mailpit mediawiki $([ "$search" = 1 ] && echo opensearch)
   sleep 10
@@ -190,10 +197,8 @@ The copy is up. From your Mac:
 Then open http://localhost:8147/wiki/Main_Page (the wiki) and
 http://localhost:8025 (every email the copy sends).
 
-Your production login works. If your account uses two-factor authentication,
-the copy can't check it (it doesn't have OATH_SECRET_KEY). Turn it off on the
-copy only:
-  $0 run OATHAuth:DisableOATHAuthForUser <your username>
+Your production password works. Two-factor authentication is off on the copy
+(it has no OATH_SECRET_KEY to read the secrets with).
 
 There's no jobrunner. After saving edits: $0 run runJobs
 $([ "$search" = 1 ] && echo "Search is empty until you run: $0 search")
