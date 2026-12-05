@@ -953,6 +953,54 @@ $wgHooks['HtmlPageLinkRendererEnd'][] = function( $linkRenderer, $target, $isKno
 };
 
 /**
+ * Logged-out Log in / Create account links: return to the page, not its query.
+ * Core appends the whole query string (returnto + returntoquery), so every diff,
+ * history view and Related changes filter mints a new login URL, and a crawler
+ * walking them never runs out (Dec 2026: ~40% of its landings). The query stays
+ * only for an edit, a veaction (Common.js) or the ImageWizard handover (iw-url);
+ * a special page is returned to only if the reader can't use it logged out.
+ * nginx refuses the old shapes: keep $cp_crawl_login in coasterpedia.conf in step.
+ */
+$wgHooks['SkinTemplateNavigation::Universal'][] = static function ( $sktemplate, &$links ) {
+	$user = $sktemplate->getUser();
+	$title = $sktemplate->getTitle();
+	// The login pages carry the reader's own return target forward; leave them.
+	if ( $user->isRegistered()
+		|| $title->isSpecial( 'Userlogin' )
+		|| $title->isSpecial( 'CreateAccount' )
+		|| $title->isSpecial( 'Userlogout' )
+	) {
+		return;
+	}
+	$request = $sktemplate->getRequest();
+	$query = $request->wasPosted() ? [] : $request->getQueryValues();
+	if ( in_array( $query['action'] ?? '', [ 'edit', 'submit' ], true )
+		|| isset( $query['veaction'] )
+		|| isset( $query['iw-url'] )
+	) {
+		return;
+	}
+
+	$params = [];
+	if ( !$title->isSpecialPage() ) {
+		$params['returnto'] = $title->getPrefixedText();
+	} else {
+		$factory = MediaWiki\MediaWikiServices::getInstance()->getSpecialPageFactory();
+		[ $name ] = $factory->resolveAlias( $title->getDBkey() );
+		$page = $name ? $factory->getPage( $name ) : null;
+		if ( $page && !$page->userCanExecute( $user ) ) {
+			$params['returnto'] = MediaWiki\SpecialPage\SpecialPage::getTitleFor( $name )->getPrefixedText();
+		}
+	}
+	foreach ( [ 'login' => 'Userlogin', 'login-private' => 'Userlogin', 'createaccount' => 'CreateAccount' ] as $key => $special ) {
+		if ( isset( $links['user-menu'][$key] ) ) {
+			$links['user-menu'][$key]['href'] = MediaWiki\SpecialPage\SpecialPage::getTitleFor( $special )
+				->getLocalURL( $params );
+		}
+	}
+};
+
+/**
  * Add links to the footer
  *
  * @see https://www.mediawiki.org/wiki/Manual:Hooks/SkinAddFooterLinks
