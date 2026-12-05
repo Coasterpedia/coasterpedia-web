@@ -156,6 +156,9 @@ services:
     restart: unless-stopped
     environment:
       - discovery.type=single-node
+      # Lets the rebuild workflow's copy action pull documents from the 1.3
+      # node. Remove it with the 1.3 service.
+      - reindex.remote.allowlist=opensearch:9200
       - bootstrap.memory_lock=true # Disable JVM heap memory swapping
       - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
     ulimits:
