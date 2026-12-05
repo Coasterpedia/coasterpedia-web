@@ -1,7 +1,7 @@
 # PHP's own image, with MediaWiki built on top here. The mediawiki image added
 # little beyond the tarball and shipped releases days late: 1.46.3 was out on
 # 2026-11-19 and still missing from it a week later.
-FROM php:8.3-fpm-alpine AS mediawiki
+FROM php:8.5-fpm-alpine AS mediawiki
 ENV MEDIAWIKI_BRANCH REL1_47
 
 # renovate: datasource=github-tags depName=wikimedia/mediawiki
