@@ -540,9 +540,6 @@ $wgVisualEditorTemplateSearchImprovements = true;
 // @see https://www.mediawiki.org/wiki/Edit_check
 $wgVisualEditorEditCheck = true;
 
-$wgCodeMirrorAccessibilityColors = true;
-$wgCodeMirrorEnableBracketMatching = true;
-$wgCodeMirrorV6 = true;
 $wgUploadWizardConfig = [
 	'alternativeUploadToolsPage' => false, // Disable the link to alternative upload tools (default: points to Commons)
 	'fileExtensions' => $wgFileExtensions, // omitting this may cause errors
@@ -667,6 +664,9 @@ $wgMultiPurgeStaticPurges = [
 	'Site styles' => 'load.php?lang=en&modules=site.styles&only=styles&skin=citizen'
 ];
 $wgMultiPurgeRunInQueue = true;
+// From 3.0 only $wgServer's host may be purged unless listed here; thumbnails
+// and originals live on the image host.
+$wgMultiPurgeAllowedHosts = [ 'images.coasterpedia.net' ];
 
 # User rights
 $wgGroupPermissions['autopatrolled']['autopatrol'] = true;

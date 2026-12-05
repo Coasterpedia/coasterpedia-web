@@ -1,0 +1,114 @@
+# Coasterpedia upgrade test, for the DR Pi only.
+#
+# A writable copy of production on a MediaWiki image that isn't live yet, to
+# try an upgrade before it ships. dr/upgrade-test.sh drives it: it restores the
+# latest backup into this stack the way dr/drill.sh does, runs update.php, and
+# tears it all down again. Run it from a checkout of the branch under test, not
+# from the DR's own checkout.
+#
+# Its own project, network and volumes, so the nightly drill and its teardown
+# never touch it. Ports bind to the Pi's localhost only; reach them over SSH:
+#   ssh -L 8147:127.0.0.1:8147 -L 8025:127.0.0.1:8025 <pi>
+#
+# The copy holds real user data (emails, password hashes, CheckUser data).
+# Tear it down when you're done: dr/upgrade-test.sh down
+
+name: coasterpedia-upgrade
+services:
+
+  mariadb:
+    image: mariadb:11.8
+    init: true
+    environment:
+      MARIADB_ROOT_PASSWORD: upgrade
+    volumes:
+      # The drill's settings: durability off, a 512 MB buffer pool for the Pi.
+      - ./config/mariadb/drill.cnf:/etc/mysql/conf.d/drill.cnf:ro
+      - mariadb:/var/lib/mysql
+    tmpfs:
+      - /tmp
+
+  redis:
+    image: redis:alpine
+    init: true
+
+  # Catches every email the wiki sends. Web view on port 8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    init: true
+    environment:
+      # LocalSettings.php sends on port 587 with a login and no TLS.
+      MP_SMTP_BIND_ADDR: "0.0.0.0:587"
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  mediawiki:
+    image: ${MEDIAWIKI_TEST_IMAGE:-ghcr.io/coasterpedia/coasterpedia-web/mediawiki:upgrade-test}
+    init: true
+    depends_on: [ mariadb, redis, mailpit ]
+    ports:
+      - "127.0.0.1:8147:80"
+    volumes:
+      # The wrapper loads the real file, then switches off what reaches outside.
+      - ./config/mediawiki/LocalSettings.upgrade-test.php:/var/www/html/w/LocalSettings.php:ro
+      - ./config/mediawiki/LocalSettings.php:/var/www/html/w/LocalSettings.prod.php:ro
+      - ./config/nginx/coasterpedia.conf:/etc/nginx/http.d/default.conf:ro
+    env_file:
+      # Read-only storage keys, as the drill uses: nothing can write to the
+      # production bucket, so uploads and new thumbnail sizes fail.
+      - ${SECRETS_DIR}/r2-readonly.env
+    environment:
+      MW_SERVER: "http://localhost:8147"
+      MW_FORCE_HTTPS: "false"
+
+      MYSQL_SERVER: mariadb
+      MYSQL_DATABASE: coasterpedia
+      MYSQL_USER: root
+      MYSQL_PASSWORD: upgrade
+      CARGO_MYSQL_SERVER: mariadb
+      CARGO_MYSQL_DATABASE: cargo_db
+      CARGO_MYSQL_USER: root
+      CARGO_MYSQL_PASSWORD: upgrade
+
+      SMTP_HOST: mailpit
+      SMTP_USER: upgrade-test
+      SMTP_PASSWORD: upgrade-test
+
+      # The search profile starts this server. Without it, searches fail.
+      ES_IP: opensearch # a bare host, as production passes it
+
+      CLOUDFLARE_ZONEID: "upgrade-test-invalid"
+      CLOUDFLARE_APITOKEN: "upgrade-test-invalid"
+      TURNSTILE_SECRET: "upgrade-test-invalid"
+      MATOMO_API_KEY: "upgrade-test-invalid"
+      OAUTH_PUBLIC: "upgrade-test-invalid"
+      OAUTH_PRIVATE: "upgrade-test-invalid"
+      SECRET_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME}
+      R2_ENDPOINT: ${R2_ENDPOINT}
+
+  # OpenSearch, only with `dr/upgrade-test.sh up --search`. Production's
+  # settings. It starts empty; `dr/upgrade-test.sh search` builds the index.
+  opensearch:
+    profiles: [ search ]
+    image: ${OPENSEARCH_TEST_IMAGE:-ghcr.io/coasterpedia/coasterpedia-web/opensearch:upgrade-test}
+    environment:
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - opensearch:/usr/share/opensearch/data
+
+volumes:
+  mariadb:
+  opensearch:
