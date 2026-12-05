@@ -260,13 +260,38 @@ jobs:
 
     env:
       IMAGE_NAME: coasterpedia/coasterpedia-web/opensearch
-      TAG: v1.3.20-12
+      TAG: v3.8.0-5
+      # Wikimedia builds 2.x and later on its own base image, which is amd64
+      # only, so the build swaps in the official image instead (as Wikimedia's
+      # 1.3 build did). Keep it on the OpenSearch version in TAG: the plugins
+      # deb is built for that exact release, and a node with a mismatched
+      # plugin won't start.
+      OFFICIAL_BASE: opensearchproject/opensearch:3.8.0
 
     outputs:
       # The image already built for this TAG when there is one, else the new build.
       digest: ${{ steps.existing.outputs.digest || steps.build-and-push.outputs.digest }}
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: Dockerfile-mediawiki
+          sparse-checkout-cone-mode: false
+
+      # CirrusSearch accepts OpenSearch 2.x and 3.x from MediaWiki 1.47. On
+      # REL1_46 its UpdateSearchIndexConfig.php refuses anything but 1.3, so the
+      # reindex this upgrade needs would fail. Only develop deploys, so a PR
+      # still builds and tests the image.
+      - name: Check MediaWiki can use OpenSearch 3
+        if: github.ref == 'refs/heads/develop'
+        run: |
+          branch=$(sed -n 's/^ENV MEDIAWIKI_BRANCH \(REL1_[0-9][0-9]*\)$/\1/p' Dockerfile-mediawiki)
+          if [ -z "$branch" ] || [ "${branch#REL1_}" -lt 47 ]; then
+            echo "::error::OpenSearch 3 needs MediaWiki 1.47 or later; Dockerfile-mediawiki has ${branch:-no MEDIAWIKI_BRANCH line}."
+            exit 1
+          fi
+
       # Login against a Docker registry except on PR
       # https://github.com/docker/login-action
       - name: Log into registry ${{ env.REGISTRY }}
@@ -300,7 +325,7 @@ jobs:
           echo "Existing arm64 image for $TAG: ${digest:-none, building}"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout repository
+      - name: Checkout Wikimedia's image
         if: steps.existing.outputs.digest == ''
         run: git clone https://gitlab.wikimedia.org/repos/search-platform/cirrussearch-opensearch-image.git -b ${{ env.TAG }}
 
@@ -328,15 +353,63 @@ jobs:
             type=ref,event=pr
             type=raw,value=${{ env.TAG }}-arm64,enable=${{ github.ref == 'refs/heads/develop' }}
 
-      # Swap private Wikimedia mirrors for public Debian mirrors
-      - name: Patch apt repositories
+      # Wikimedia's base images are amd64 only, and production is arm64:
+      # - The OpenSearch base becomes the official image of the same version.
+      #   Its opensearch user is uid 1000, where Wikimedia's is 999.
+      # - The official image keeps its entrypoint at
+      #   /usr/share/opensearch/opensearch-docker-entrypoint.sh, the path
+      #   Wikimedia copies its wrapper to. The wrapper goes beside it instead,
+      #   and calls it there rather than in bin/.
+      # - The stage that unpacks the plugins deb runs on Debian's trixie.
+      # Each edit is checked, so a change upstream fails the build here rather
+      # than building something half-patched.
+      - name: Patch the build for arm64
         if: steps.existing.outputs.digest == ''
         run: |
           cd cirrussearch-opensearch-image
-          if [ -f .pipeline/blubber.yaml ]; then
-            sed -i 's|docker-registry.wikimedia.org/bookworm:20241006|debian:bookworm|g' .pipeline/blubber.yaml
-          fi
+          wrapper=/usr/share/opensearch/cirrus-opensearch-entrypoint.sh
+          sed -i \
+            -e "s|^base: docker-registry.wikimedia.org/repos/data-engineering/opensearch:.*|base: $OFFICIAL_BASE|" \
+            -e 's|^\( *\)\([ug]id\): 999$|\1\2: 1000|' \
+            -e "s|destination: /usr/share/opensearch/opensearch-docker-entrypoint.sh\$|destination: $wrapper|" \
+            -e "s|entrypoint: \[/usr/share/opensearch/opensearch-docker-entrypoint.sh\]|entrypoint: [$wrapper]|" \
+            -e 's|base: docker-registry.wikimedia.org/trixie$|base: debian:trixie|' \
+            .pipeline/blubber.yaml
+          sed -i 's|/usr/share/opensearch/bin/opensearch-docker-entrypoint.sh|/usr/share/opensearch/opensearch-docker-entrypoint.sh|' \
+            cirrus-opensearch-entrypoint.sh
+          fail() { echo "::error::$1 Wikimedia's build has changed; update this step."; exit 1; }
+          grep -qx "base: $OFFICIAL_BASE" .pipeline/blubber.yaml || fail "The base image wasn't swapped."
+          grep -q '^ *base: docker-registry.wikimedia.org' .pipeline/blubber.yaml && fail "A Wikimedia base image is left."
+          grep -q '[ug]id: 999' .pipeline/blubber.yaml && fail "A uid or gid of 999 is left."
+          grep -q "destination: $wrapper" .pipeline/blubber.yaml || fail "The wrapper copy wasn't moved."
+          grep -q "entrypoint: \[$wrapper\]" .pipeline/blubber.yaml || fail "The entrypoint wasn't moved."
+          grep -qx 'exec /usr/share/opensearch/opensearch-docker-entrypoint.sh "$@"' cirrus-opensearch-entrypoint.sh \
+            || fail "The wrapper doesn't call the official entrypoint."
+          echo "Patched build:"; cat .pipeline/blubber.yaml
 
+      # Wikimedia's own image test, on the patched image before anything is
+      # pushed. It starts a node, which fails if a mandatory plugin is missing
+      # or doesn't match, then creates a Wikidata-style index and writes to a
+      # faiss knn index (the knn native libraries are the part most likely to
+      # differ on arm64).
+      - name: Build test image
+        if: steps.existing.outputs.digest == ''
+        uses: docker/build-push-action@v7
+        with:
+          context: ./cirrussearch-opensearch-image
+          file: ./cirrussearch-opensearch-image/.pipeline/blubber.yaml
+          target: test
+          load: true
+          push: false
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          tags: opensearch-test:local
+          cache-from: type=gha,scope=${{ github.ref_name }}-opensearch
+          platforms: linux/arm64
+
+      - name: Test image
+        if: steps.existing.outputs.digest == ''
+        run: docker run --rm opensearch-test:local
 
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action
