@@ -13,7 +13,7 @@ ARG PHPREDIS_VERSION=6.3.0
 # renovate: datasource=github-tags depName=krakjoe/apcu
 ARG APCU_VERSION=v5.1.28
 # renovate: datasource=github-tags depName=wikimedia/mediawiki-php-luasandbox
-ARG LUASANDBOX_VERSION=4.1.4
+ARG LUASANDBOX_VERSION=4.2.1
 # renovate: datasource=github-tags depName=wikimedia/mediawiki-php-wikidiff2
 ARG WIKIDIFF2_VERSION=1.14.3
 
