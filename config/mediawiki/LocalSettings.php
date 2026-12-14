@@ -234,6 +234,30 @@ unset( $group );
 # nothing changes for anyone who hasn't added a passkey.
 $wgOATHPasswordlessLogin = true;
 
+# OATHAuth draws its "Log in with passkey" button only when you re-confirm who
+# you are, so the first login screen offers a passkey only through autofill.
+# This adds the same button there. OATHAuth's script binds it at load by its id,
+# mw-input-passwordlessButton, and shares one request with the autofill so each
+# cancels the other. Remove once OATHAuth shows the button itself.
+$wgHooks['AuthChangeFormFields'][] = static function (
+	$requests, $fieldInfo, array &$formDescriptor, $action
+) {
+	if (
+		$action === MediaWiki\Auth\AuthManager::ACTION_LOGIN &&
+		isset( $fieldInfo['username'], $fieldInfo['credential'] ) &&
+		!isset( $formDescriptor['passwordlessButton'] )
+	) {
+		$formDescriptor['passwordlessButton'] = [
+			'type' => 'button',
+			'name' => 'passwordlessButton',
+			'buttonlabel-message' => 'oathauth-webauthn-login-passkey-button',
+			'flags' => [ 'progressive' ],
+			// Below the login button, where OATHAuth puts it on re-confirm screens.
+			'weight' => 110,
+		];
+	}
+};
+
 # Changing this will log out all existing sessions.
 $wgAuthenticationTokenVersion = "1";
 
