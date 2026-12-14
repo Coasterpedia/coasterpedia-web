@@ -219,6 +219,21 @@ $wgSecretKey = getenv( 'SECRET_KEY' );
 # secrets are stored unencrypted and encrypted ones can't be read.
 $wgOATHSecretKey = getenv( 'OATH_SECRET_KEY' ) ?: false;
 
+# Admin-level groups need 2FA: Special:UserRights refuses to add someone
+# without it, and a member can't remove their last 2FA method. Existing members
+# without 2FA keep their rights and can still log in, so check them by hand.
+# The string is APCOND_OATH_HAS2FA, which OATHAuth only defines after this file
+# has run: the constant here is a fatal error. Don't use
+# $wgOATHAuthEnforce2FAForAll for this: it refuses login to every user without 2FA.
+foreach ( [ 'sysop', 'bureaucrat', 'interface-admin', 'checkuser', 'suppress' ] as $group ) {
+	$wgRestrictedGroups[$group]['memberConditions'] = [ 'oath.has_2fa' ];
+}
+unset( $group );
+
+# Users can sign in with a passkey alone, which counts as a 2FA login. Opt-in:
+# nothing changes for anyone who hasn't added a passkey.
+$wgOATHPasswordlessLogin = true;
+
 # Changing this will log out all existing sessions.
 $wgAuthenticationTokenVersion = "1";
 
