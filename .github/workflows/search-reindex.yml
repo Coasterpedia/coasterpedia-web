@@ -1,54 +1,40 @@
 name: Rebuild the search index
 
-# Builds CirrusSearch's indices on one OpenSearch service from the database,
-# whichever cluster the wiki is reading. Made for the move to OpenSearch 3: the
-# opensearch3 service starts empty beside 1.3, this fills it, and only then
-# does ES_IP move the wiki over.
-#
-# Each maintenance script runs in the mediawiki container with ES_IP set to
-# the chosen service for that one process. The site, the job runners and the
-# hourly suggester rebuild keep the container's own ES_IP.
+# Runs CirrusSearch's maintenance scripts on production, in the mediawiki
+# container, against the cluster the wiki uses (its own ES_IP).
 #
 # Actions:
 #   status   read only. Docker and memory on the host, memory by container
-#            and the largest processes, the ES_IP the wiki uses, both
-#            clusters' health, search counts and indices,
-#            and the OpenSearch volumes.
-#   build    the full rebuild: UpdateSearchIndexConfig, ForceSearchIndex
-#            without links, ForceSearchIndex for links, UpdateSuggesterIndex.
-#            The start time goes in the run summary; that is the "since"
-#            value for catchup.
-#   copy     copies the content and general indices from the 1.3 node into
-#            opensearch3 with OpenSearch's reindex from remote, then rebuilds
-#            the suggester. Nothing is parsed, so it takes minutes where build
-#            takes hours. Run UpdateSearchIndexConfig on opensearch3 first (the
-#            first step of build does it); the copy needs its empty indices.
-#            The start time goes in the run summary, for catchup.
+#            and the largest processes, the ES_IP the wiki uses, and that
+#            cluster's version, health, search count and indices.
+#   build    the full rebuild from the database: UpdateSearchIndexConfig,
+#            ForceSearchIndex without links, ForceSearchIndex for links,
+#            UpdateSuggesterIndex. Slow: every page is parsed, and the parse
+#            doesn't fill the parser cache. In December 2026, with Parsoid's
+#            cache cold, it ran at 0.65 pages a second, which is more than a day.
 #   catchup  reindexes pages edited since "since", then checks every page
 #            against the index and queues fixes (Saneitize), which removes
 #            pages deleted since.
-#            Run it against the new cluster straight after the cutover deploy,
-#            to pick up edits made while build ran, which only reached 1.3.
+#
+# To move to a new cluster, run it beside the old one and copy the indices
+# across with OpenSearch's reindex from remote, as the move to OpenSearch 3
+# did in minutes (the copy action in PR #49), then catch up.
 #
 # Each script is held to 1 GB. A maintenance script's default is no limit, and
 # the host has no swap, so a runaway parse would wake the OOM killer, which
 # picks MariaDB as the largest process.
 #
-# It holds the deploy concurrency group, so a deploy waits for it. A deploy
-# recreates the mediawiki container, which would kill the rebuild.
+# Everything but status holds the deploy concurrency group, so a deploy waits
+# for it. A deploy recreates the mediawiki container, which would kill a
+# running script.
 on:
   workflow_dispatch:
     inputs:
       action:
         description: What to run
         type: choice
-        options: [status, build, copy, catchup]
+        options: [status, build, catchup]
         default: status
-      target:
-        description: The OpenSearch service to write to
-        type: choice
-        options: [opensearch3, opensearch]
-        default: opensearch3
       since:
         description: "catchup only: UTC start time, as YYYY-MM-DDTHH:MM:SSZ"
         type: string
@@ -88,25 +74,25 @@ jobs:
         env:
           HOST: ${{ secrets.DOCKER_HOST_2 }}
           ACTION: ${{ inputs.action }}
-          TARGET: ${{ inputs.target }}
           SINCE: ${{ inputs.since }}
         run: |
           started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           echo "Started $started"
           {
-            echo "### $ACTION on $TARGET"
+            echo "### $ACTION"
             echo
             echo "Started $started (UTC)."
           } >> "$GITHUB_STEP_SUMMARY"
 
           ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10 "$HOST" \
-            "ACTION=$ACTION TARGET=$TARGET SINCE=$SINCE bash -s" <<'REMOTE'
+            "ACTION=$ACTION SINCE=$SINCE bash -s" <<'REMOTE'
           set -euo pipefail
           c=coasterpedia-mediawiki-1
+          es=$(docker exec "$c" printenv ES_IP </dev/null)
           mw() {
             echo "::group::$*"
             local t=$SECONDS
-            docker exec -u www-data -e ES_IP="$TARGET" "$c" \
+            docker exec -u www-data "$c" \
               php /var/www/html/w/maintenance/run.php "$@" --memory-limit=1G </dev/null
             echo "::endgroup::"
             echo "$1 took $(( SECONDS - t ))s"
@@ -120,43 +106,18 @@ jobs:
               docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | sort -k2 -h -r
               ps -eo rss,comm --sort=-rss | head -n 12 | awk 'NR==1 {print "RSS_MB COMMAND"; next} {printf "%d %s\n", $1/1024, $2}'
               docker volume ls --filter name=opensearch
-              echo "The wiki uses ES_IP=$(docker exec "$c" printenv ES_IP </dev/null)"
-              for s in opensearch opensearch3; do
-                echo "== $s"
-                os "$s" / | grep -E '"number"|"distribution"' || true
-                os "$s" '/_cluster/health?pretty' | grep -E '"status"|"number_of_nodes"' || true
-                echo "Searches served since the node started: $(os "$s" '/_stats/search?filter_path=_all.total.search.query_total' | grep -o '[0-9]*' | tail -n 1)"
-                os "$s" '/_cat/indices?v&s=index'
-              done
+              echo "The wiki uses ES_IP=$es"
+              os "$es" / | grep -E '"number"|"distribution"' || true
+              os "$es" '/_cluster/health?pretty' | grep -E '"status"|"number_of_nodes"' || true
+              echo "Searches served since the node started: $(os "$es" '/_stats/search?filter_path=_all.total.search.query_total' | grep -o '[0-9]*' | tail -n 1)"
+              os "$es" '/_cat/indices?v&s=index'
               ;;
             build)
               mw CirrusSearch:UpdateSearchIndexConfig
               mw CirrusSearch:ForceSearchIndex --skipLinks --indexOnSkip
               mw CirrusSearch:ForceSearchIndex --skipParse
               mw CirrusSearch:UpdateSuggesterIndex
-              os "$TARGET" '/_cat/indices?v&s=index'
-              ;;
-            copy)
-              [ "$TARGET" = opensearch3 ] || { echo "::error::copy only writes to opensearch3, from opensearch."; exit 1; }
-              # Every index both nodes have, apart from the suggester (rebuilt
-              # below) and the metastore (each cluster keeps its own).
-              list() { docker exec "$c" curl -fsS -m 10 "http://$1:9200/_cat/indices?h=index" </dev/null | grep -v -e titlesuggest -e metastore -e '^\.' | sort; }
-              indices=$(comm -12 <(list opensearch) <(list opensearch3))
-              [ -n "$indices" ] || { echo "::error::opensearch3 has none of 1.3's indices. Run UpdateSearchIndexConfig on it first."; exit 1; }
-              for idx in $indices; do
-                echo "::group::Copy $idx"
-                t=$SECONDS
-                body='{"conflicts":"proceed","source":{"remote":{"host":"http://opensearch:9200","socket_timeout":"5m"},"index":"'"$idx"'","size":200},"dest":{"index":"'"$idx"'"}}'
-                out=$(docker exec "$c" curl -sS -m 3600 -H 'Content-Type: application/json' \
-                  -X POST "http://opensearch3:9200/_reindex?wait_for_completion=true&refresh=true" -d "$body" </dev/null)
-                echo "$out" | cut -c1-2000
-                echo "::endgroup::"
-                echo "$idx took $(( SECONDS - t ))s"
-                printf '%s' "$out" | grep -q '"failures":\[\]' || { echo "::error::Copying $idx reported failures; see above."; exit 1; }
-              done
-              mw CirrusSearch:UpdateSuggesterIndex
-              os opensearch '/_cat/indices?v&s=index'
-              os opensearch3 '/_cat/indices?v&s=index'
+              os "$es" '/_cat/indices?v&s=index'
               ;;
             catchup)
               mw CirrusSearch:ForceSearchIndex --from="$SINCE"
@@ -164,10 +125,10 @@ jobs:
               # archive table without our mw_ prefix and fails. Saneitize
               # checks every page against the index and queues a fix for
               # each mismatch, deleted pages included. The job runners do the
-              # fixes, on the cluster the wiki uses.
+              # fixes.
               mw CirrusSearch:Saneitize
               mw CirrusSearch:UpdateSuggesterIndex
-              os "$TARGET" '/_cat/indices?v&s=index'
+              os "$es" '/_cat/indices?v&s=index'
               ;;
           esac
           REMOTE
