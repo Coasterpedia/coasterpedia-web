@@ -56,9 +56,9 @@
     or (proc.exepath = /usr/bin/cwebp
         and proc.args regex "^-q 80 -m 6 /tmp/thumbro_[0-9a-f]+[.][a-z]+ -o /tmp/transform_[0-9a-f]+[.]webp$")
     or (proc.exepath = /usr/bin/diff3
-        and proc.args regex "^--text (--overlap-only|--ed --merge) /tmp/merge-mine-[A-Za-z0-9]{6} /tmp/merge-old-[A-Za-z0-9]{6} /tmp/merge-your-[A-Za-z0-9]{6}$")
+        and proc.args regex "^--text (--overlap-only|--ed --merge) /tmp/merge-mine-[0-9a-v]{13}[A-Za-z0-9]{6} /tmp/merge-old-[0-9a-v]{13}[A-Za-z0-9]{6} /tmp/merge-your-[0-9a-v]{13}[A-Za-z0-9]{6}$")
     or (proc.exepath = /usr/bin/diff and proc.pname = diff3
-        and proc.args regex "^-a --horizon-lines=100 ---no-directory -- /tmp/merge-(mine|your)-[A-Za-z0-9]{6} /tmp/merge-old-[A-Za-z0-9]{6}$")
+        and proc.args regex "^-a --horizon-lines=100 ---no-directory -- /tmp/merge-(mine|your)-[0-9a-v]{13}[A-Za-z0-9]{6} /tmp/merge-old-[0-9a-v]{13}[A-Za-z0-9]{6}$")
 # - ifconfig -a: core's GlobalIdGenerator reads a MAC address for its node ID,
 #   once per container start (the cached ID lives in /tmp, which is tmpfs).
 # - pygmentize: SyntaxHighlight renders code blocks through Python. It runs
@@ -78,6 +78,8 @@
 #   diff3 twice (conflict check, then --ed --merge) on tempnam() files, and
 #   each diff3 runs diff twice, so one merge is six execs. First seen
 #   2026-10-23 on an undo of Disney Destiny.
+#   PHP 8.4 and later put 13 base-32 characters before mkstemp's six, so a
+#   PHP upgrade can change these names: 8.5 made every merge page on 2026-12-19.
 
 # Outputs name the parent rather than printing its command line: php-fpm
 # rewrites its own as "php-fpm: pool www" padded with kilobytes of spaces.
