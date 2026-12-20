@@ -1518,3 +1518,30 @@ $wgExtensionFunctions[] = static function () {
 		}
 	} );
 };
+
+/**
+ * Render an article again once Cargo has stored its new rows.
+ *
+ * MediaWiki renders and caches a saved page before PageSaveComplete, which is
+ * where Cargo stores the page's rows. Anything on the page that reads its own
+ * rows (navplates, galleries) was cached from the old ones, or from none on a
+ * new page, until someone purged it. Lua can't shorten that: with $wgMiserMode
+ * on, ParserOutput::getCacheExpiry() raises any short expiry to about midnight.
+ *
+ * The render is cached under the revision's timestamp, so page_touched has to
+ * be later than that second to expire it. doPurge() alone can land inside it;
+ * it is here for ArticlePurge, which is what makes MultiPurge clear Cloudflare.
+ *
+ * Registered at run time so that it runs after Cargo's own handler.
+ */
+$wgExtensionFunctions[] = static function () {
+	$services = MediaWiki\MediaWikiServices::getInstance();
+	$services->getHookContainer()->register( 'PageSaveComplete', static function ( $wikiPage ) use ( $services ) {
+		$title = $wikiPage->getTitle();
+		if ( !$services->getNamespaceInfo()->isContent( $title->getNamespace() ) ) {
+			return;
+		}
+		$wikiPage->doPurge();
+		$title->invalidateCache( time() + 1 );
+	} );
+};
