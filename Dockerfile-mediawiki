@@ -11,7 +11,7 @@ ARG MEDIAWIKI_VERSION=1.47.1
 # renovate: datasource=github-tags depName=phpredis/phpredis
 ARG PHPREDIS_VERSION=6.3.0
 # renovate: datasource=github-tags depName=krakjoe/apcu
-ARG APCU_VERSION=v5.1.28
+ARG APCU_VERSION=v5.2.0
 # renovate: datasource=github-tags depName=wikimedia/mediawiki-php-luasandbox
 ARG LUASANDBOX_VERSION=4.2.1
 # renovate: datasource=github-tags depName=wikimedia/mediawiki-php-wikidiff2
