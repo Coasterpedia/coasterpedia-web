@@ -121,7 +121,7 @@ RUN git clone --depth 1 -b $MEDIAWIKI_BRANCH "https://github.com/wikimedia/media
 
 # Separate version extensions
 RUN git clone --depth 1 -b v0.15.0 "https://github.com/edwardspec/mediawiki-aws-s3.git" extensions/AWS
-RUN git clone --depth 1 -b 3.9.7 "https://github.com/wikimedia/mediawiki-extensions-Cargo.git" extensions/Cargo
+RUN git clone --depth 1 -b 3.9.8 "https://github.com/wikimedia/mediawiki-extensions-Cargo.git" extensions/Cargo
 # Hotfix: since 3.9.6 "Page values" (action=pagevalues and Special:PageValues) is a
 # fatal error on every page, because Cargo reads the parser's output type before
 # any parse has started. Drop when upstream fixes it.
