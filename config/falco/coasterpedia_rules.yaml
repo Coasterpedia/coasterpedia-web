@@ -51,10 +51,15 @@
     or (proc.name = python3
         and proc.args startswith "/var/www/html/w/extensions/SyntaxHighlight_GeSHi/includes/../pygments/pygmentize ")
     or (proc.exepath = /usr/bin/vipsheader
-        and (proc.args glob "-f orientation /tmp/*" or proc.args glob "-f bands /tmp/*"))
-    or (proc.exepath = /usr/bin/gif2webp and proc.args = "-version")
+        and (proc.args = "-f bands source"
+             or proc.args glob "-f orientation /tmp/*" or proc.args glob "-f bands /tmp/*"))
+    or (proc.exepath = /usr/bin/gif2webp
+        and (proc.args = "-version"
+             or proc.args = "-mixed -q 80 -m 4 resized.gif -o thumbnail.webp"
+             or proc.args regex "^-mixed -q 80 -m 4 /tmp/thumbro_[0-9a-f]+[.]gif -o /tmp/transform_[0-9a-f]+[.]webp$"))
     or (proc.exepath = /usr/bin/cwebp
-        and proc.args regex "^-q 80 -m 6 /tmp/thumbro_[0-9a-f]+[.][a-z]+ -o /tmp/transform_[0-9a-f]+[.]webp$")
+        and (proc.args = "-q 80 -m 6 resized.png -o thumbnail.webp"
+             or proc.args regex "^-q 80 -m 6 /tmp/thumbro_[0-9a-f]+[.][a-z]+ -o /tmp/transform_[0-9a-f]+[.]webp$"))
     or (proc.exepath = /usr/bin/diff3
         and proc.args regex "^--text (--overlap-only|--ed --merge) /tmp/merge-mine-[0-9a-v]{13}[A-Za-z0-9]{6} /tmp/merge-old-[0-9a-v]{13}[A-Za-z0-9]{6} /tmp/merge-your-[0-9a-v]{13}[A-Za-z0-9]{6}$")
     or (proc.exepath = /usr/bin/diff and proc.pname = diff3
@@ -65,14 +70,16 @@
 #   the bundled script directly, so each render is two execs: its
 #   "#!/usr/bin/env python3" shebang first runs busybox's env (named after the
 #   script, with "python3 <script> ..." as its args), which then runs python3.
-# - vipsheader: Thumbro reads each source image's orientation and alpha bands
-#   (Image/VipsHeader*Detector.php); the source is PHP's upload temp file or a
-#   local copy fetched from R2, both under /tmp.
-# - gif2webp -version: Thumbro's SoftwareInfo hook, on every Special:Version view.
-# - cwebp: Thumbro's static-WebP encoder with its default options, reading and
-#   writing its own temp files. Matched by regex, not glob: a glob's * also
-#   matches spaces, so it would let extra arguments through. Both tools arrived
-#   with libwebp-tools on 2026-09-30, after the learning period.
+# - vipsheader, gif2webp, cwebp: Thumbro's image tools with its default options.
+#   Since 3.0.0 it runs them in a private directory with fixed file names, so
+#   those are matched whole. The shapes with /tmp paths are 2.x's: remove them
+#   once 3.0.0 is live. The longer ones use regex because a glob's * also
+#   matches spaces, which would let extra arguments through.
+#   - vipsheader: whether an animated image has transparency (2.x also read
+#     each upload's orientation).
+#   - gif2webp: -version on every Special:Version view; otherwise the thumbnail
+#     of a transparent animated GIF.
+#   - cwebp: the thumbnail of a still WebP.
 # - diff3: core's wfMerge() ($wgDiff3), the three-way merge behind edit
 #   conflicts and undoing a revision that isn't the latest. Each merge runs
 #   diff3 twice (conflict check, then --ed --merge) on tempnam() files, and
