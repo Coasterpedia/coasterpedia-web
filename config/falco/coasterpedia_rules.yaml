@@ -60,6 +60,8 @@
     or (proc.exepath = /usr/bin/cwebp
         and (proc.args = "-q 80 -m 6 resized.png -o thumbnail.webp"
              or proc.args regex "^-q 80 -m 6 /tmp/thumbro_[0-9a-f]+[.][a-z]+ -o /tmp/transform_[0-9a-f]+[.]webp$"))
+    or (proc.exepath = /usr/bin/jpegtran
+        and proc.args regex "^-copy all -optimize -perfect -rotate (90|180|270) -outfile rotated[.]jpg source$")
     or (proc.exepath = /usr/bin/diff3
         and proc.args regex "^--text (--overlap-only|--ed --merge) /tmp/merge-mine-[0-9a-v]{13}[A-Za-z0-9]{6} /tmp/merge-old-[0-9a-v]{13}[A-Za-z0-9]{6} /tmp/merge-your-[0-9a-v]{13}[A-Za-z0-9]{6}$")
     or (proc.exepath = /usr/bin/diff and proc.pname = diff3
@@ -80,6 +82,9 @@
 #   - gif2webp: -version on every Special:Version view; otherwise the thumbnail
 #     of a transparent animated GIF.
 #   - cwebp: the thumbnail of a still WebP.
+# - jpegtran: Thumbro 3.0.1 and later rotating a JPEG for action=imagerotate
+#   (the ImageRotate gadget), in the same private directory. Written from its
+#   source (includes/Image/Rotator.php), not yet seen running.
 # - diff3: core's wfMerge() ($wgDiff3), the three-way merge behind edit
 #   conflicts and undoing a revision that isn't the latest. Each merge runs
 #   diff3 twice (conflict check, then --ed --merge) on tempnam() files, and

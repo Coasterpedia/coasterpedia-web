@@ -27,12 +27,13 @@ COPY ./config/php/zzz-pool-overrides.conf /usr/local/etc/php-fpm.d/zzz-pool-over
 
 # Programs MediaWiki runs: diff3 for edit conflicts, git for Special:Version
 # and the clones below, Python for SyntaxHighlight, libvips and libwebp for
-# Thumbro, rsvg for SVGs. No ImageMagick, ghostscript or poppler: Thumbro
+# Thumbro, jpegtran (libjpeg-turbo-utils) for Thumbro to rotate JPEGs without
+# loss, rsvg for SVGs. No ImageMagick, ghostscript or poppler: Thumbro
 # handles every bitmap type the wiki holds, and it has no PDFs.
 # The upgrade brings the base image's own packages (musl, sqlite, libxml2) up
 # to Alpine's latest fixes without waiting for a new php image.
 RUN apk upgrade --no-cache && \
-    apk add --no-cache diffutils git python3 nginx supervisor vips-tools libwebp-tools rsvg-convert
+    apk add --no-cache diffutils git python3 nginx supervisor vips-tools libwebp-tools libjpeg-turbo-utils rsvg-convert
 
 # Build tools are removed again at the end; scanelf keeps the libraries the
 # built extensions link against.
@@ -140,13 +141,7 @@ RUN git -C extensions/SearchDigest apply /tmp/searchdigest-db-table-prefix.patch
 RUN git clone --depth 1 -b main "https://github.com/StarCitizenTools/mediawiki-extensions-ShortDescription.git" extensions/ShortDescription
 RUN git clone --depth 1 -b v4.1.1 "https://github.com/StarCitizenTools/mediawiki-extensions-TabberNeue.git" extensions/TabberNeue
 RUN git clone --depth 1 -b v3.1.0 "https://github.com/octfx/mediawiki-extensions-TemplateStylesExtender.git" extensions/TemplateStylesExtender
-RUN git clone --depth 1 -b v3.0.0 "https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro.git" extensions/Thumbro
-# Hotfix: teach Thumbro's libvips-scaled handlers to answer action=imagerotate.
-# Upstream (as of v3.0.0) leaves rotate() to core BitmapHandler, which has no
-# libvips branch, so imagerotate fails with "libvips rotation not implemented".
-# Drop when a fixed Thumbro release lands. See includes/Thumbro/imagerotate-libvips.patch.
-COPY ./includes/Thumbro/imagerotate-libvips.patch /tmp/imagerotate-libvips.patch
-RUN git -C extensions/Thumbro apply /tmp/imagerotate-libvips.patch
+RUN git clone --depth 1 -b v3.0.1 "https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro.git" extensions/Thumbro
 
 # Separate version skins
 RUN git clone --depth 1 -b v3.25.2 "https://github.com/StarCitizenTools/mediawiki-skins-Citizen.git" skins/Citizen
