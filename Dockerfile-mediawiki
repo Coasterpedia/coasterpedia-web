@@ -144,7 +144,7 @@ RUN git clone --depth 1 -b v3.1.0 "https://github.com/octfx/mediawiki-extensions
 RUN git clone --depth 1 -b v3.0.1 "https://github.com/StarCitizenTools/mediawiki-extensions-Thumbro.git" extensions/Thumbro
 
 # Separate version skins
-RUN git clone --depth 1 -b v3.25.2 "https://github.com/StarCitizenTools/mediawiki-skins-Citizen.git" skins/Citizen
+RUN git clone --depth 1 -b v4.0.0 "https://github.com/StarCitizenTools/mediawiki-skins-Citizen.git" skins/Citizen
 
 COPY ./composer.json /var/www/html/w/composer.local.json
 # Composer refuses packages with known security advisories; keep that on.
