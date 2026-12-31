@@ -299,6 +299,10 @@ $wgCirrusSearchFullTextQueryBuilderProfile = 'perfield_builder';
 ## names, e.g. 'vector' or 'monobook':
 $wgDefaultSkin = "citizen";
 
+// Styles for pages cached before the Citizen 4 upgrade. It covers little of
+// what changed, so purge Cloudflare after the deploy too: it holds whole pages
+// for up to a day. Remove this once those have gone.
+$wgCitizenCompat = true;
 $wgCitizenEnableManifest = false;
 $wgCitizenThemeColor = "#60AE26";
 $wgCitizenManifestThemeColor = "#60AE26";
