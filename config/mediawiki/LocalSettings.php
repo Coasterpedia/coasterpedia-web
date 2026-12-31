@@ -312,6 +312,10 @@ $wgAllowSiteCSSOnRestrictedPages = true;
 $wgCitizenSearchGateway = 'mwRestApi';
 $wgCitizenSearchDescriptionSource = 'wikidata';
 $wgCitizenMaxSearchResults = 10;
+// The menu section that gets the Upload photos link, by its id in
+// MediaWiki:Citizen-main-menu.json. If no section has this id, Citizen adds a
+// stray menu for it, so rename the two together.
+$wgCitizenGlobalToolsPortlet = 'contribute';
 
 # Namespaces
 $wgExtraNamespaces[3000] = "Draft";
