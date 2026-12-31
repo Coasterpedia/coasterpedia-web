@@ -23,10 +23,11 @@ datatable_archiving_maximum_rows_subtable_actions = 10000
 datatable_archiving_maximum_rows_actions_flat = 0
 ; Custom dimension reports have their own limits (1,000 by default). Dimension 4
 ; is the article's page ID, so these sit above the article count and no article
-; is folded into "Others" at the day, month or year step. Raise them before the
-; article count passes 30,000.
-datatable_archiving_maximum_rows_custom_dimensions = 30000
-datatable_archiving_maximum_rows_subtable_custom_dimensions = 30000
+; is folded into "Others" at the day, month or year step. There were 28,741
+; articles on 2026-12-31, growing by about 900 a month. A year's report also
+; holds articles deleted since, so keep plenty of room.
+datatable_archiving_maximum_rows_custom_dimensions = 100000
+datatable_archiving_maximum_rows_subtable_custom_dimensions = 100000
 
 [mail]
 transport = "smtp"
