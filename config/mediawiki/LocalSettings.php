@@ -721,7 +721,9 @@ $wgGroupPermissions['patroller']['runcargoqueries'] = true;
 // These are what the bot group lacks. It needs that group as well: until an
 // account is autoconfirmed, only bot lifts the 8 edits a minute limit and the
 // captcha on new pages, and it has the right to edit modules.
-foreach ( [ 'editinterface', 'editsitecss', 'editsitejs', 'editsitejson', 'editprotected' ] as $right ) {
+// 'protect' is for cascading protection, such as the main page's: MediaWiki asks
+// for it as well before saving a page that a cascade-protected page uses.
+foreach ( [ 'editinterface', 'editsitecss', 'editsitejs', 'editsitejson', 'editprotected', 'protect' ] as $right ) {
 	$wgGroupPermissions['deploy'][$right] = true;
 }
 unset( $right );
