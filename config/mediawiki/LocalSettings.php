@@ -227,7 +227,7 @@ $wgOATHSecretKey = getenv( 'OATH_SECRET_KEY' ) ?: false;
 # The string is APCOND_OATH_HAS2FA, which OATHAuth only defines after this file
 # has run: the constant here is a fatal error. Don't use
 # $wgOATHAuthEnforce2FAForAll for this: it refuses login to every user without 2FA.
-foreach ( [ 'sysop', 'bureaucrat', 'interface-admin', 'checkuser', 'suppress' ] as $group ) {
+foreach ( [ 'sysop', 'bureaucrat', 'interface-admin', 'checkuser', 'suppress', 'deploy' ] as $group ) {
 	$wgRestrictedGroups[$group]['memberConditions'] = [ 'oath.has_2fa' ];
 }
 unset( $group );
@@ -717,6 +717,14 @@ $wgMultiPurgeAllowedHosts = [ 'images.coasterpedia.net' ];
 $wgGroupPermissions['autopatrolled']['autopatrol'] = true;
 $wgGroupPermissions['patroller']['patrol'] = true;
 $wgGroupPermissions['patroller']['runcargoqueries'] = true;
+// For DeployBot, which copies merged changes from the coasterpedia-wiki repo.
+// These are what the bot group lacks. It needs that group as well: until an
+// account is autoconfirmed, only bot lifts the 8 edits a minute limit and the
+// captcha on new pages, and it has the right to edit modules.
+foreach ( [ 'editinterface', 'editsitecss', 'editsitejs', 'editsitejson', 'editprotected' ] as $right ) {
+	$wgGroupPermissions['deploy'][$right] = true;
+}
+unset( $right );
 // Block creating accounts using the API
 $wgAPIModules['createaccount'] = 'ApiDisabled';
 
