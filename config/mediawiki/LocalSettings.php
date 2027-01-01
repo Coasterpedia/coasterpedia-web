@@ -39,6 +39,8 @@ $wgDisableOutputCompression = true;
 ## The URL paths to the logo.  Make sure you change this from the default,
 ## or else you'll overwrite your logo when you upgrade!
 $wgLogos = [
+	// Shown in emails about accounts. A PNG, because Gmail doesn't show SVGs.
+	'1x' => "https://images.coasterpedia.net/8/8c/Coasterpedia_with_circle.png",
 	'icon' => "https://images.coasterpedia.net/9/9a/Coasterpedia_Pride.svg" 
 ];
 
