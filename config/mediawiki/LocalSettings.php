@@ -1561,3 +1561,86 @@ $wgExtensionFunctions[] = static function () {
 		$title->invalidateCache( time() + 1 );
 	} );
 };
+
+/**
+ * Show an article's open questions above it, read from its talk page.
+ *
+ * A question is a {{Needs work}} note with the reason "question" on the talk
+ * page. That is the only copy. Until 2027-01 the gadget also wrote a box into the
+ * article, and the two came apart as soon as somebody reverted one of them.
+ * Module:OpenQuestions decides which questions are open and draws the box; this
+ * only asks it to, and only for an article whose talk page might have one.
+ *
+ * Drawn as the page is sent rather than when it is parsed. Reading the talk page
+ * during the article's own parse would record it as transcluded, and the box
+ * would be part of the article for search, previews and the API. It goes inside
+ * .mw-parser-output because TemplateStyles reach nothing outside it.
+ *
+ * @see https://www.mediawiki.org/wiki/Manual:Hooks/OutputPageBeforeHTML
+ */
+$wgHooks['OutputPageBeforeHTML'][] = static function ( $out, &$text ) {
+	$title = $out->getTitle();
+	$request = $out->getRequest();
+	if ( !$title || $title->getNamespace() !== NS_MAIN || $title->isMainPage() ||
+		!$out->isArticle() || !$out->isRevisionCurrent() || $request->getCheck( 'diff' ) ||
+		!in_array( $request->getRawVal( 'action' ) ?? 'view', [ 'view', 'purge' ], true ) ||
+		!str_contains( $text, 'mw-parser-output' ) || str_contains( $text, 'cp-question' )
+	) {
+		return true;
+	}
+
+	$services = MediaWiki\MediaWikiServices::getInstance();
+	$talk = $services->getWikiPageFactory()->newFromLinkTarget(
+		$services->getNamespaceInfo()->getTalkPage( $title )
+	);
+	$content = $talk->exists() ? $talk->getContent() : null;
+	if ( !( $content instanceof MediaWiki\Content\TextContent ) ||
+		!preg_match( '/\{\{\s*needs[ _]work\b.*?\breason\s*=[^|}]*\bquestion\b/is', $content->getText() )
+	) {
+		return true;
+	}
+
+	$box = $out->parseAsInterface( '{{#invoke:OpenQuestions|box}}' );
+	// Nothing open, or the module is missing or failing: leave the article alone.
+	if ( !str_contains( $box, 'cp-question' ) || str_contains( $box, 'scribunto-error' ) ) {
+		return true;
+	}
+	$text = preg_replace_callback(
+		'/<div\b[^>]*\bclass="[^"]*\bmw-parser-output\b[^"]*"[^>]*>/',
+		static fn ( $open ) => $open[0] . $box,
+		$text, 1
+	) ?? $text;
+	return true;
+};
+
+/**
+ * Send an article afresh when its talk page changes, for the box above.
+ *
+ * Signed-out readers get articles from Cloudflare, which doPurge() clears through
+ * MultiPurge. Every talk page change does it, since taking a question away
+ * matters as much as adding one, and there are only a few a day.
+ */
+$wgExtensionFunctions[] = static function () {
+	$services = MediaWiki\MediaWikiServices::getInstance();
+	$purge = static function ( $page ) use ( $services ) {
+		if ( $page->getNamespace() !== NS_TALK ) {
+			return;
+		}
+		$article = $services->getWikiPageFactory()->newFromLinkTarget(
+			new MediaWiki\Title\TitleValue( NS_MAIN, $page->getDBkey() )
+		);
+		if ( $article->exists() ) {
+			$article->doPurge();
+		}
+	};
+	$hooks = $services->getHookContainer();
+	$hooks->register( 'PageSaveComplete', static function ( $wikiPage ) use ( $purge ) {
+		$purge( $wikiPage->getTitle() );
+	} );
+	$hooks->register( 'PageDeleteComplete', static function ( $page ) use ( $purge ) {
+		$purge( $page );
+	} );
+	$hooks->register( 'PageUndeleteComplete', static function ( $page ) use ( $purge ) {
+		$purge( $page );
+	} );
+};
